@@ -6,13 +6,12 @@ const AdoptedHistory = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuthContext();
+  const token = user?.token;
 
   const fetchAdoptedPets = useCallback(async () => {
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/adoptedPets`, {
-        headers: {
-          'Authorization': `Bearer ${user.token}`
-        }
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!response.ok) {
         throw new Error('An error occurred while fetching adopted pets');
@@ -24,15 +23,17 @@ const AdoptedHistory = () => {
     } finally {
       setLoading(false);
     }
-  }, [user.token]);
+    }, [token]);
 
   useEffect(() => {
-    fetchAdoptedPets();
-  }, [fetchAdoptedPets]);
+    if (token) fetchAdoptedPets();
+  }, [fetchAdoptedPets, token]);
 
   return (
     <div className='pet-container'>
-      {loading ? (
+      {!token ? (
+        <p>Please log in to view adopted history.</p>
+      ) : loading ? (
         <p>Loading...</p>
       ) :
         requests.length > 0 ? (

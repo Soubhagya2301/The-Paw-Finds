@@ -47,7 +47,7 @@ const PetsViewer = (props) => {
       <div className='pet-card-details'>
         <h2>{props.pet.name}</h2>
         <p><b>Type:</b> {props.pet.type}</p>
-        <p><b>Age:</b> {props.pet.age}</p>
+        <p><b>Age:</b> {props.pet.age || 'N/A'}</p>
         <p><b>Location:</b> {props.pet.area}</p>
         {props.pet.amount && (
           <p><b>Adoption support:</b> ₹{props.pet.amount}</p>
@@ -72,3 +72,4 @@ const PetsViewer = (props) => {
 };
 
 export default PetsViewer;
+

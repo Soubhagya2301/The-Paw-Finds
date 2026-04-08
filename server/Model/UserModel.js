@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const validator = require('validator');
-const nodemailer = require('nodemailer');
+const { sendBrandedMail } = require('../utils/mailer');
 const Schema = mongoose.Schema;
 
 const UserSchema = new Schema({
@@ -40,24 +40,22 @@ UserSchema.statics.signup = async function (name, email, password) {
 
     const user = await this.create({ name, email, password: hash });
 
-    // Email setup
-    const transporter = nodemailer.createTransport({
-        service: 'gmail',
-        auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_APP_PASS
-        }
-    });
-
     const mailOptions = {
-        from: process.env.EMAIL_USER,
         to: email,
         subject: 'Welcome to PawFinds!',
-        text: `Dear ${name},\n\nWelcome to PawFinds!\n\nThank you for signing up. You can now explore our platform to give a pet to a center or adopt a pet from our center. We are thrilled to have you join our community of pet lovers.\n\nIf you have any questions or need assistance, feel free to contact us.\n\nBest regards,\nThe PawFinds Team`
+        text: `Dear ${name},\n\nWelcome to PawFinds!\n\nThank you for signing up. You can now explore our platform to give a pet to a center or adopt a pet from our center. We are thrilled to have you join our community of pet lovers.\n\nIf you have any questions or need assistance, feel free to contact us.\n\nBest regards,\nThe PawFinds Team`,
+        html: `<div style="font-family: Arial, sans-serif; color: #0f172a;">
+            <p>Dear ${name},</p>
+            <p>Welcome to PawFinds!</p>
+            <p>Thank you for signing up. You can now explore our platform to give a pet to a center or adopt a pet from our center. We are thrilled to have you join our community of pet lovers.</p>
+            <p>If you have any questions or need assistance, feel free to contact us.</p>
+            <img src="cid:pawfindsBanner" alt="PawFinds" style="width:100%; max-width:480px; height:auto; margin-top:12px; border-radius: 12px; display:block;" />
+            <p style="margin-top: 16px;">Best regards,<br/>The PawFinds Team</p>
+        </div>`
     };
 
     try {
-        await transporter.sendMail(mailOptions);
+        await sendBrandedMail(mailOptions);
     } catch (error) {
         console.error('Error sending welcome email:', error);
     }

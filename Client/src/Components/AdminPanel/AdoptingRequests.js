@@ -10,13 +10,12 @@ const AdoptingRequests = () => {
   const [selectedPet, setSelectedPet] = useState(null);
   const [selectedPetId, setSelectedPetId] = useState('');
   const { user } = useAuthContext();
+  const token = user?.token;
 
   const fetchForms = useCallback(async () => {
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/form/getForms`, {
-        headers: {
-          'Authorization': `Bearer ${user.token}`
-        }
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!response.ok) {
         throw new Error('An error occurred');
@@ -28,14 +27,13 @@ const AdoptingRequests = () => {
     } finally {
       setLoading(false);
     }
-  }, [user.token]);
+    }, [token]);
 
   const fetchPets = useCallback(async () => {
+    if (!token) return;
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/approvedPets`, {
-        headers: {
-          'Authorization': `Bearer ${user.token}`
-        }
+        headers: { 'Authorization': `Bearer ${token}` }
       });
       if (!response.ok) {
         throw new Error('An error occurred');
@@ -45,12 +43,14 @@ const AdoptingRequests = () => {
     } catch (error) {
       console.log(error);
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
-    fetchForms();
-    fetchPets();
-  }, [fetchForms, fetchPets]);
+    if (token) {
+      fetchForms();
+      fetchPets();
+    }
+  }, [fetchForms, fetchPets, token]);
 
   const petsWithRequests = pets.filter((pet) =>
     forms.some((form) => form.petId === pet._id)
@@ -74,6 +74,18 @@ const AdoptingRequests = () => {
     ? petsWithRequests.filter(pet => pet._id === selectedPetId)
     : petsWithRequests;
 
+  const buildImageSrc = (pet) => {
+    if (pet?.filename) {
+      return `${process.env.REACT_APP_API_URL}/images/${pet.filename}`;
+    }
+    if (pet?.imageUrl) {
+      if (pet.imageUrl.startsWith('http')) return pet.imageUrl;
+      const prefix = pet.imageUrl.startsWith('/') ? '' : '/';
+      return `${process.env.REACT_APP_API_URL}${prefix}${pet.imageUrl}`;
+    }
+    return 'https://via.placeholder.com/320x200?text=Pet+Image';
+  };
+
   return (
     <div>
       <div className="dropdown-container" style={{ textAlign: 'right', marginBottom: '20px' }}>
@@ -86,7 +98,9 @@ const AdoptingRequests = () => {
           ))}
         </select>
       </div>
-      {loading ? (
+      {!token ? (
+        <p>Please log in to view adoption requests.</p>
+      ) : loading ? (
         <p>Loading...</p>
       ) : filteredPets.length > 0 ? (
         filteredPets.map((pet) => {
@@ -122,12 +136,12 @@ const AdoptingRequests = () => {
           <div className='popup-content'>
             <div className='pet-view-card'>
               <div className='pet-card-pic'>
-                <img src={`${process.env.REACT_APP_API_URL}/images/${selectedPet.filename}`} alt={selectedPet.name} />
+                <img src={buildImageSrc(selectedPet)} alt={selectedPet.name} />
               </div>
               <div className='pet-card-details'>
                 <h2>{selectedPet.name}</h2>
                 <p><b>Type:</b> {selectedPet.type}</p>
-                <p><b>Age:</b> {selectedPet.age}</p>
+                <p><b>Age:</b> {selectedPet.age || 'N/A'}</p>
                 <p><b>Location:</b> {selectedPet.area}</p>
                 <p><b>Owner Email:</b> {selectedPet.email}</p>
                 <p><b>Owner Phone:</b> {selectedPet.phone}</p>

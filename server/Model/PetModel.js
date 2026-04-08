@@ -2,10 +2,11 @@ const mongoose = require('mongoose');
 
 const PetSchema = new mongoose.Schema({
   name: String,
-  breed: String,   // 🐕 NEW
-  dob: Date,       // 🎂 NEW
+  breed: String, 
+  dob: Date,      
+  age: String,
   area: String,
-  location: {      // 📍 NEW
+  location: {   
     lat: Number,
     lng: Number
   },
@@ -13,7 +14,9 @@ const PetSchema = new mongoose.Schema({
   email: String,
   phone: String,
   type: String,
-  imageUrl: String, // 🖼 NEW
+  imageUrl: String,
+  // Stored filename on disk (server/images); keeps legacy imageUrl usable too.
+  filename: String,
   status: String
 }, { timestamps: true });
 

@@ -2,8 +2,9 @@ const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const validator = require('validator');
 const crypto = require('crypto');
-const nodemailer = require('nodemailer');
 const User = require('./UserModel')
+const { sendBrandedMail } = require('../utils/mailer');
+const isGmailAddress = (email) => email.toLowerCase().endsWith('@gmail.com');
 
 const otpSchema = new mongoose.Schema({
   name: {
@@ -37,6 +38,9 @@ otpSchema.statics.genOtp = async function (name, email, password) {
   if (!validator.isEmail(email)) {
     throw new Error('Email not valid');
   }
+  if (!isGmailAddress(email)) {
+    throw new Error('Email must end with @gmail.com');
+  }
 
   if (!validator.isStrongPassword(password)) {
     throw new Error('Password not strong enough');
@@ -54,37 +58,68 @@ otpSchema.statics.genOtp = async function (name, email, password) {
     }
   }
 
+  // Clean up any stale OTP entries for this email
+  await this.deleteMany({ email });
+
   const otp = crypto.randomInt(100000, 999999).toString();
+  const plainOtp = otp;
 
   const salt = await bcrypt.genSalt(10);
   const hash = await bcrypt.hash(otp, salt);
 
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + 60 * 1000); // 60 seconds - allow quick resend
 
   const userOtp = await this.create({ name, email, otpCode: hash, expiresAt });
 
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASS
-    }
-  });
+  const emailUser = process.env.EMAIL_USER?.trim();
+  const emailPass = process.env.EMAIL_APP_PASS?.replace(/\s+/g, '').trim();
+
+  userOtp.plainOtp = plainOtp; // always attach for client display if needed
+
+  if (!emailUser || !emailPass) {
+    console.warn('Email sender not configured; returning OTP only.');
+    userOtp.emailSent = false;
+    return userOtp;
+  }
 
   const mailOptions = {
-    from: process.env.EMAIL_USER,
     to: email,
     subject: 'PawFinds - Your OTP Code',
-    text: `Dear ${name},\n\nYour OTP code is: ${otp}\n\nIt will expire in 10 minutes.`
+    text: `Dear ${name},\n\nWelcome to PawFinds! We are excited to have you with us.\n\nYour one-time passcode is: ${otp}\n\nIt expires in 60 seconds.\n\nHelpful tips:\n- Do not share this code with anyone.\n- If this wasn't you, ignore this email and contact PawFinds support.\n- Need help? Just reply and we will assist.\n\nWarm wags,\nTeam PawFinds`,
+    html: `<div style="font-family: Arial, sans-serif; color: #0f172a;">
+        <p>Dear ${name},</p>
+        <p>Welcome to PawFinds! We are excited to have you with us.</p>
+        <p><strong>Your one-time passcode:</strong> <span style="font-size: 20px; letter-spacing: 2px;">${otp}</span></p>
+        <p>This code expires in 60 seconds.</p>
+        <ul style="padding-left:18px; margin-top:8px; margin-bottom:12px;">
+          <li>Do not share this code with anyone.</li>
+          <li>If this wasn’t you, ignore this email and contact PawFinds support.</li>
+          <li>Need help? Just reply and we will assist.</li>
+        </ul>
+        <img src="cid:pawfindsBanner" alt="PawFinds" style="width:100%; max-width:480px; height:auto; margin-top:12px; border-radius: 12px; display:block;" />
+        <p style="margin-top: 16px;">Warm wags,<br/>Team PawFinds</p>
+      </div>`,
   };
 
   try {
-    await transporter.sendMail(mailOptions);
+    console.log(`Sending OTP email to: ${email}`);
+    if (process.env.NODE_ENV !== 'production' || process.env.LOG_OTP === 'true') {
+      console.log(`DEV OTP for ${email}: ${otp}`);
+    }
+    await sendBrandedMail(mailOptions);
+    console.log(`OTP email sent successfully to: ${email}`);
+    userOtp.emailSent = true;
     return userOtp;
   } catch (error) {
-    console.error('Error sending OTP email:', error);
-    await this.deleteOne({ email });
-    throw new Error('Failed to send OTP email');
+    console.error('Error sending OTP email:', {
+      code: error.code,
+      command: error.command,
+      response: error.response,
+      message: error.message
+    });
+    userOtp.emailSent = false;
+    console.warn('Returning OTP without email delivery.');
+    return userOtp;
   }
 }
 
@@ -120,6 +155,9 @@ otpSchema.statics.forgotOtp = async function (email) {
   if (!validator.isEmail(email)) {
     throw new Error('Email not valid');
   }
+  if (!isGmailAddress(email)) {
+    throw new Error('Email must end with @gmail.com');
+  }
 
   const exists = await User.findOne({ email });
   if (!exists) {
@@ -138,37 +176,66 @@ otpSchema.statics.forgotOtp = async function (email) {
     }
   }
 
+  // Clean up any stale OTP entries for this email
+  await this.deleteMany({ email });
+
   const otp = crypto.randomInt(100000, 999999).toString();
+  const plainOtp = otp;
 
   const salt = await bcrypt.genSalt(10);
   const hash = await bcrypt.hash(otp, salt);
 
-  const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes from now
+  const expiresAt = new Date(Date.now() + 60 * 1000); // 60 seconds - allow quick resend
 
   const userOtp = await this.create({ name: exists.name, email, otpCode: hash, expiresAt });
 
-  const transporter = nodemailer.createTransport({
-    service: 'gmail',
-    auth: {
-      user: process.env.EMAIL_USER,
-      pass: process.env.EMAIL_APP_PASS
-    }
-  });
+  const emailUser = process.env.EMAIL_USER?.trim();
+  const emailPass = process.env.EMAIL_APP_PASS?.replace(/\s+/g, '').trim();
+
+  userOtp.plainOtp = plainOtp; // always attach for client display if needed
+
+  if (!emailUser || !emailPass) {
+    console.warn('Email sender not configured; returning OTP only.');
+    userOtp.emailSent = false;
+    return userOtp;
+  }
 
   const mailOptions = {
-    from: process.env.EMAIL_USER,
     to: email,
     subject: 'PawFinds - Reset Your Password',
-    text: `Dear ${exists.name},\n\nYou requested to reset your password. Your OTP code is: ${otp}\n\nPlease use this code within 10 minutes to reset your password.\n\nIf you did not request this, please ignore this email.`
+    text: `Dear ${exists.name},\n\nWe received a request to reset your password and want to get you back in quickly.\n\nYour one-time passcode is: ${otp}\n\nIt expires in 60 seconds.\n\nHelpful tips:\n- Only use this code on the PawFinds app/site.\n- If you didn't request a reset, ignore this email and tell us.\n- Need help? Just reply and we will assist.\n\nWarm wags,\nTeam PawFinds`,
+    html: `<div style="font-family: Arial, sans-serif; color: #0f172a;">
+        <p>Dear ${exists.name},</p>
+        <p>We received a request to reset your password and want to get you back in quickly.</p>
+        <p><strong>Your one-time passcode:</strong> <span style="font-size: 20px; letter-spacing: 2px;">${otp}</span></p>
+        <p>This code expires in 60 seconds.</p>
+        <ul style="padding-left:18px; margin-top:8px; margin-bottom:12px;">
+          <li>Only use this code on the PawFinds app/site.</li>
+          <li>If you didn't request a reset, ignore this email and tell us.</li>
+          <li>Need help? Just reply and we will assist.</li>
+        </ul>
+        <img src="cid:pawfindsBanner" alt="PawFinds" style="width:100%; max-width:480px; height:auto; margin-top:12px; border-radius: 12px; display:block;" />
+        <p style="margin-top: 16px;">Warm wags,<br/>Team PawFinds</p>
+      </div>`
   };
 
   try {
-    await transporter.sendMail(mailOptions);
+    if (process.env.NODE_ENV !== 'production' || process.env.LOG_OTP === 'true') {
+      console.log(`DEV OTP for ${email}: ${otp}`);
+    }
+    await sendBrandedMail(mailOptions);
+    userOtp.emailSent = true;
     return userOtp;
   } catch (error) {
-    console.error('Error sending OTP email:', error);
-    await this.deleteOne({ email }); // Cleanup the OTP if sending the email fails
-    throw new Error('Failed to send OTP email');
+    console.error('Error sending OTP email:', {
+      code: error.code,
+      command: error.command,
+      response: error.response,
+      message: error.message
+    });
+    userOtp.emailSent = false;
+    console.warn('Returning OTP without email delivery.');
+    return userOtp;
   }
 };
 

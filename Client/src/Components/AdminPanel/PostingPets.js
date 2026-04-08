@@ -6,13 +6,12 @@ const PostingPets = () => {
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuthContext();
+  const token = user?.token;
 
   const fetchRequests = useCallback(async () => {
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/request`, {
-        headers: {
-          'Authorization': `Bearer ${user.token}`
-        }
+        headers: token ? { 'Authorization': `Bearer ${token}` } : {}
       });
       if (!response.ok) {
         throw new Error('An error occurred');
@@ -24,15 +23,17 @@ const PostingPets = () => {
     } finally {
       setLoading(false);
     }
-  }, [user.token]);
+    }, [token]);
 
   useEffect(() => {
-    fetchRequests();
-  }, [fetchRequests]);
+    if (token) fetchRequests();
+  }, [fetchRequests, token]);
 
   return (
     <div className='pet-container'>
-      {loading ? (
+      {!token ? (
+        <p>Please log in to view requests.</p>
+      ) : loading ? (
         <p>Loading...</p>
       ) : (
         requests.length > 0 ? (

@@ -4,7 +4,10 @@ const genOtp = async (req, res) => {
     const { name, email, password } = req.body;
     try {
         const userOtp = await Otp.genOtp(name, email, password);
-        res.status(200).json({ email: userOtp.email });
+        if (userOtp.emailSent === false) {
+            return res.status(502).json({ error: 'Could not send OTP email. Please verify the email address and try again.' });
+        }
+        res.status(200).json({ email: userOtp.email, otp: userOtp.plainOtp, emailSent: true });
     } catch (error) {
         res.status(400).json({ error: error.message });
     }
@@ -25,7 +28,10 @@ const forgotOtp = async (req, res) => {
     const {email} = req.body
     try {
         const userOtp = await Otp.forgotOtp(email);
-        res.status(200).json({ email: userOtp.email });
+        if (userOtp.emailSent === false) {
+            return res.status(502).json({ error: 'Could not send OTP email. Please verify the email address and try again.' });
+        }
+        res.status(200).json({ email: userOtp.email, otp: userOtp.plainOtp, emailSent: true });
     } catch (error) {
         res.status(400).json({ error: error.message });
     }

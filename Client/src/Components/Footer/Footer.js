@@ -14,8 +14,8 @@ const Footer = (props) => {
       <div className="below-footer">
         <p>
           You can reach me at{" "}
-          <a className="mail-links" href="mailto:soubhagyamohapatra102@gmail.com">
-            soubhagyamohapatra102@gmail.com
+          <a className="mail-links" href="mailto:pawfinds.support@gmail.com">
+            pawfinds.support@gmail.com
           </a>
         </p>
         <p>

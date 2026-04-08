@@ -9,6 +9,18 @@ const AdoptedCards = (props) => {
   const [isDeleting, setIsDeleting] = useState(false);
   const { user } = useAuthContext();
 
+  const buildImageSrc = () => {
+    if (props.pet?.filename) {
+      return `${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`;
+    }
+    if (props.pet?.imageUrl) {
+      if (props.pet.imageUrl.startsWith('http')) return props.pet.imageUrl;
+      const prefix = props.pet.imageUrl.startsWith('/') ? '' : '/';
+      return `${process.env.REACT_APP_API_URL}${prefix}${props.pet.imageUrl}`;
+    }
+    return 'https://via.placeholder.com/320x200?text=Pet+Image';
+  };
+
   const formatTimeAgo = (updatedAt) => {
     const date = new Date(updatedAt);
     return formatDistanceToNow(date, { addSuffix: true });
@@ -42,7 +54,7 @@ const AdoptedCards = (props) => {
     <div className='req-containter'>
       <div className='pet-view-card'>
         <div className='pet-card-pic'>
-          <img src={`${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`} alt={props.pet.name} />
+          <img src={buildImageSrc()} alt={props.pet.name} />
         </div>
         <div className='pet-card-details'>
           <h2>{props.pet.name}</h2>

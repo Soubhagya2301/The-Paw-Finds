@@ -2,6 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { useLogin } from '../../hooks/useLogin';
 import { useSignup } from '../../hooks/useSignup';
 import { Link } from 'react-router-dom';
+import logo from '../NavBar/images/logo.png';
+
+// Client-side validators to prevent obvious bad submissions before calling the API
+// Stricter email check (basic but disallows missing TLD or consecutive dots)
+const isValidEmail = (value) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(value.trim());
+const isGmail = (value) => value.trim().toLowerCase().endsWith('@gmail.com');
+const isStrongPassword = (value) =>
+  /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+=[\]{};':"\\|,.<>/?]).{8,}$/.test(value);
+const isValidOtp = (value) => /^\d{6}$/.test(value.trim());
 
 const Auth = () => {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -14,6 +23,9 @@ const Auth = () => {
   const [signinBtn, setSigninBtn] = useState('Sign in')
   const [signupBtn, setSignupBtn] = useState('Sign up')
   const [forgotBtn, setforgotBtn] = useState('Submit')
+  const [toastMsg, setToastMsg] = useState('')
+  const [toastType, setToastType] = useState('success')
+  const [sendingOtp, setSendingOtp] = useState(false)
   const { login, loginError, isLoading } = useLogin();
   const { signup, signupError, signupIsLoading } = useSignup();
   const [success, setSuccess] = useState(null)
@@ -47,6 +59,8 @@ const Auth = () => {
     setEmail('');
     setPassword('');
     setShowPassword(false)
+    setSuccess(null)
+    setToastMsg('')
     setTimeout(() => {
       setIsForgot(false)
       setErrors([]);
@@ -55,10 +69,21 @@ const Auth = () => {
 
   const handleLogin = async (e) => {
     e.preventDefault();
+    const messages = [];
+    if (!email.trim()) messages.push('Email is required.');
+    else if (!isValidEmail(email)) messages.push('Email not valid.');
+    else if (!isGmail(email)) messages.push('Email must end with @gmail.com.');
+    if (!password) messages.push('Password is required.');
+    if (messages.length) {
+      messages.forEach(pushError);
+      showToast(messages[0], 'error');
+      setSigninBtn('Sign in');
+      return;
+    }
     setSigninBtn('Signing in');
 
     setTimeout(async () => {
-      await login(email.toLowerCase(), password);
+      await login(email.trim().toLowerCase(), password);
       setSigninBtn('Sign In');
     }, 300);
   };
@@ -66,50 +91,114 @@ const Auth = () => {
 
   const handleSignup = async (e) => {
     e.preventDefault();
-    setSignupBtn('Signing up');
+    setSignupBtn('Sign up');
+    const validationErrors = validateSignupFields();
+    if (validationErrors.length) {
+      validationErrors.forEach(pushError);
+      showToast(validationErrors[0], 'error');
+      return;
+    }
 
-    setTimeout(async () => {
-      await signup(name, email.toLowerCase(), password, otp);
-      setSignupBtn('Sign Up');
-    }, 300);
+    setSignupBtn('Signing up');
+    await signup(name.trim(), email.trim().toLowerCase(), password, otp.trim());
+    setSignupBtn('Sign Up');
   };
 
   const togglePasswordVisibility = () => {
     setShowPassword(!showPassword);
   };
 
+  const showToast = (msg, type = 'success') => {
+    setToastMsg(''); // reset to avoid overlap
+    setToastType(type);
+    setToastMsg(msg);
+    setTimeout(() => setToastMsg(''), 3000);
+  };
+
+  const pushError = (msg) => {
+    setErrors(prevErrors => [...prevErrors.slice(-3), msg]);
+    setTimeout(() => {
+      setErrors(prevErrors => prevErrors.slice(1));
+    }, 3000);
+  };
+
+  const validateSignupFields = (skipOtp = false) => {
+    const messages = [];
+    if (!name.trim()) messages.push('Name is required.');
+    if (!email.trim()) messages.push('Email is required.');
+    else if (!isValidEmail(email)) messages.push('Email not valid.');
+    else if (!isGmail(email)) messages.push('Email must end with @gmail.com.');
+
+    if (!password) messages.push('Password is required.');
+    else if (!isStrongPassword(password)) {
+      messages.push('Password must be 8+ chars with upper, lower, number, and symbol.');
+    }
+
+    if (!skipOtp) {
+      if (!otp.trim()) messages.push('OTP is required.');
+      else if (!isValidOtp(otp)) messages.push('OTP must be exactly 6 digits.');
+    }
+    return messages;
+  };
+
   const hanleGenOtp = async (event) => {
     event.preventDefault();
+    const validationErrors = validateSignupFields(true);
+    if (validationErrors.length) {
+      showToast(validationErrors[0], 'error');
+      return;
+    }
+
+    setSendingOtp(true);
+    showToast('Sending OTP...', 'info');
 
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/api/genotp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
+        body: JSON.stringify({ name: name.trim(), email: email.trim().toLowerCase(), password }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setErrors(prevErrors => [...prevErrors.slice(-3), errorData.error || 'An error occurred']);
-        setTimeout(() => {
-          setErrors(prevErrors => prevErrors.slice(1));
-        }, 3000);
+        const errMsg = data.error || 'Failed to send OTP';
+        const userMsg = /email not valid/i.test(errMsg) || /email not found/i.test(errMsg)
+          ? 'Email not valid.'
+          : errMsg;
+        showToast(userMsg, 'error');
       } else {
-        setSuccess('OTP sent successfully')
-        setTimeout(() => {
-          setSuccess(null)
-        }, 3000);
+        showToast('OTP sent successfully', 'success');
       }
     } catch (error) {
-      setErrors(prevErrors => [...prevErrors.slice(-3), 'Network error']);
-      setTimeout(() => {
-        setErrors(prevErrors => prevErrors.slice(1));
-      }, 3000);
+      showToast('Network error while sending OTP', 'error');
+    } finally {
+      setSendingOtp(false);
     }
   }
 
   const handleForget = async (e) => {
     e.preventDefault()
+    if (!email.trim()) {
+      showToast('Email is required.', 'error');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      showToast('Email not valid.', 'error');
+      return;
+    }
+    if (!isGmail(email)) {
+      showToast('Email must end with @gmail.com.', 'error');
+      return;
+    }
+    if (!otp.trim()) {
+      showToast('OTP is required.', 'error');
+      return;
+    }
+    if (!isValidOtp(otp)) {
+      showToast('OTP must be exactly 6 digits.', 'error');
+      return;
+    }
     setforgotBtn('Submitting')
     setIsForgotLoading(true)
 
@@ -118,12 +207,13 @@ const Auth = () => {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/api/verifyotp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, otp }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), otp: otp.trim() }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setErrors(prevErrors => [...prevErrors.slice(-3), errorData.error || 'An error occurred']);
+        setErrors(prevErrors => [...prevErrors.slice(-3), data.error || 'An error occurred']);
         setTimeout(() => {
           setErrors(prevErrors => prevErrors.slice(1));
         }, 3000);
@@ -147,31 +237,43 @@ const Auth = () => {
 
   const hanleForgotOtp = async (event) => {
     event.preventDefault();
+    if (!email.trim()) {
+      showToast('Email is required.', 'error');
+      return;
+    }
+    if (!isValidEmail(email)) {
+      showToast('Email not valid.', 'error');
+      return;
+    }
+    if (!isGmail(email)) {
+      showToast('Email must end with @gmail.com.', 'error');
+      return;
+    }
+    setSendingOtp(true);
+    showToast('Sending OTP...', 'info');
 
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/api/forgototp`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setErrors(prevErrors => [...prevErrors.slice(-3), errorData.error || 'An error occurred']);
-        setTimeout(() => {
-          setErrors(prevErrors => prevErrors.slice(1));
-        }, 3000);
+        const errMsg = data.error || 'Failed to send OTP';
+        const userMsg = /email not valid/i.test(errMsg) || /email not found/i.test(errMsg)
+          ? 'Email not valid.'
+          : errMsg;
+        showToast(userMsg, 'error');
       } else {
-        setSuccess('OTP sent successfully')
-        setTimeout(() => {
-          setSuccess(null)
-        }, 3000);
+        showToast('OTP sent successfully', 'success');
       }
     } catch (error) {
-      setErrors(prevErrors => [...prevErrors.slice(-3), 'Network error']);
-      setTimeout(() => {
-        setErrors(prevErrors => prevErrors.slice(1));
-      }, 3000);
+      showToast('Network error while sending OTP', 'error');
+    } finally {
+      setSendingOtp(false);
     }
   }
 
@@ -179,16 +281,38 @@ const Auth = () => {
     setforgotBtn('Submitting')
     setIsForgotLoading(true)
     e.preventDefault()
+    if (!newPassword || !newConfirmPassword) {
+      pushError('Both password fields are required.');
+      showToast('Both password fields are required.', 'error');
+      setforgotBtn('Submit')
+      setIsForgotLoading(false)
+      return;
+    }
+    if (!isStrongPassword(newPassword)) {
+      pushError('New password must be 8+ chars with upper, lower, number, and symbol.');
+      showToast('New password must be 8+ chars with upper, lower, number, and symbol.', 'error');
+      setforgotBtn('Submit')
+      setIsForgotLoading(false)
+      return;
+    }
+    if (newPassword !== newConfirmPassword) {
+      pushError('Passwords do not match.');
+      showToast('Passwords do not match.', 'error');
+      setforgotBtn('Submit')
+      setIsForgotLoading(false)
+      return;
+    }
     try {
       const response = await fetch(`${process.env.REACT_APP_API_URL}/update-password`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, newPassword, newConfirmPassword }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), newPassword, newConfirmPassword }),
       });
 
+      const data = await response.json();
+
       if (!response.ok) {
-        const errorData = await response.json();
-        setErrors(prevErrors => [...prevErrors.slice(-3), errorData.error || 'An error occurred']);
+        setErrors(prevErrors => [...prevErrors.slice(-3), data.error || 'An error occurred']);
         setTimeout(() => {
           setErrors(prevErrors => prevErrors.slice(1));
         }, 3000);
@@ -218,6 +342,9 @@ const Auth = () => {
 
   return (
     <div className="loginSignup-background-container">
+      <div className="auth-logo">
+        <img src={logo} alt="PawFinds logo" />
+      </div>
       <div className={`loginSignup-container ${isSignUp ? 'loginSignup-right-panel-active' : ''}`}>
         <div className="loginSignup-form-container loginSignup-sign-up-container">
           <form onSubmit={handleSignup}>
@@ -230,7 +357,7 @@ const Auth = () => {
               className="loginSignup-input-field"
             />
             <input
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email"
@@ -258,12 +385,22 @@ const Auth = () => {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="OTP"
+                inputMode="numeric"
+                pattern="\d*"
+                maxLength={6}
                 className="loginSignup-input-field password-field"
               />
               <button
                 type="button"
                 onClick={hanleGenOtp}
                 className="toggle-otp-btn"
+                disabled={
+                  sendingOtp ||
+                  !name.trim() ||
+                  !email.trim() ||
+                  !password ||
+                  !isStrongPassword(password)
+                }
               >
                 Send
               </button>
@@ -278,7 +415,7 @@ const Auth = () => {
           {!isForgot && <form onSubmit={handleLogin}>
             <h1>Sign in</h1>
             <input
-              type="text"
+              type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="Email"
@@ -315,7 +452,7 @@ const Auth = () => {
               <form onSubmit={!showNewPassword ? handleForget : updatePassword}>
                 <h1>Forgot Password</h1>
                 {!showNewPassword && <><input
-                  type="text"
+                  type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="Email"
@@ -327,26 +464,33 @@ const Auth = () => {
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
                       placeholder="OTP"
+                      inputMode="numeric"
+                      pattern="\d*"
+                      maxLength={6}
                       className="loginSignup-input-field password-field"
                     />
                     <button
                       type="button"
                       onClick={hanleForgotOtp}
                       className="toggle-otp-btn"
+                      disabled={
+                        sendingOtp ||
+                        !email.trim()
+                      }
                     >
                       Send
                     </button>
                   </div></>}
 
                 {showNewPassword && <><input
-                  type="text"
+                  type="password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="New Password"
                   className="loginSignup-input-field"
                 />
                   <input
-                    type="text"
+                    type="password"
                     value={newConfirmPassword}
                     onChange={(e) => setNewConfirmPassword(e.target.value)}
                     placeholder="Confirm Password"
@@ -402,6 +546,12 @@ const Auth = () => {
           {success}
         </div>}
       </div>
+
+      {toastMsg && (
+        <div className={`toast ${toastType}`}>
+          {toastMsg}
+        </div>
+      )}
     </div>
   );
 };

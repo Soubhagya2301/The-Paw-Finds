@@ -4,11 +4,12 @@ import { useAuthContext } from "../../hooks/UseAuthContext";
 
 const PostPetSection = () => {
   const { user } = useAuthContext()
-  const [name, setName] = useState(user.userName);
+  // Name starts blank; user can type manually.
+  const [name, setName] = useState("");
   const [age, setAge] = useState("");
   const [area, setArea] = useState("");
   const [justification, setJustification] = useState("");
-  const [email, setEmail] = useState(user.email);
+  const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [formError, setFormError] = useState(false);
   const [emailError, setEmailError] = useState(false);
@@ -117,6 +118,7 @@ const PostPetSection = () => {
           <input
             type="text"
             value={name}
+            onChange={(e) => setName(e.target.value)}
           />
         </div>
 
@@ -185,6 +187,7 @@ const PostPetSection = () => {
           <input
             type="text"
             value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
         </div>
 

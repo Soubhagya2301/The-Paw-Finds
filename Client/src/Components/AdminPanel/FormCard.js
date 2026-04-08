@@ -34,17 +34,24 @@ const FormCard = (props) => {
 
       if (!response.ok) {
         setShowErrorPopup(true);
-      } else {
-        setShowApproved(true);
+        return;
       }
+
+      // Only after a successful approve do we clean up the related forms.
+      await deleteFormAdoptedPet();
+      setShowApproved(true);
     } catch (err) {
       setShowErrorPopup(true);
     } finally {
-      deleteFormAdoptedPet();
+      setIsApproving(false);
     }
   };
 
   const deleteFormAdoptedPet = async () => {
+    if (!props.form.petId) {
+      console.warn('No petId provided; skipping deleteAllRequests');
+      return;
+    }
     try {
       const deleteResponse = await fetch(`${process.env.REACT_APP_API_URL}/form/delete/many/${props.form.petId}`, {
         method: 'DELETE',
@@ -56,9 +63,8 @@ const FormCard = (props) => {
         throw new Error('Failed to delete forms');
       }
     } catch (err) {
-    } finally {
-      setIsApproving(false);
-    }
+      console.error('Error deleting forms:', err);
+    } 
   }
 
 

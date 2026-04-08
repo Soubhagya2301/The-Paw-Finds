@@ -20,18 +20,23 @@ export const useLogin = () => {
       const json = await response.json();
 
       if (!response.ok) {
+        const errorMessage = json.error || 'Login failed. Please try again.';
         setIsLoading(false);
-        setloginError(json.error || 'Login failed. Please try again.');
+        setloginError(errorMessage);
+        return { success: false, error: errorMessage };
       } else {
         localStorage.setItem('user', JSON.stringify(json));
 
         dispatch({ type: 'LOGIN', payload: json });
 
         setIsLoading(false);
+        return { success: true, user: json };
       }
     } catch (loginError) {
       setIsLoading(false);
-      setloginError('Network loginError. Please try again.');
+      const errorMessage = 'Network error. Please try again.';
+      setloginError(errorMessage);
+      return { success: false, error: errorMessage };
     }
   };
 

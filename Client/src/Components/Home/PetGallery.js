@@ -2,19 +2,14 @@ import React from "react";
 
 const galleryImages = [
   {
-    src: "https://images.unsplash.com/photo-1546182990-dffeafbe841d?auto=format&fit=crop&w=1200&q=80",
-    alt: "Golden retriever sitting happily",
+    src: "https://images.unsplash.com/photo-1589941013453-ec89f33b5e95?auto=format&fit=crop&w=1200&q=80",
+    alt: "German Shepherd dog portrait",
     caption: "Bailey loves new parks and long naps."
   },
   {
     src: "https://images.unsplash.com/photo-1548199973-03cce0bbc87b?auto=format&fit=crop&w=1200&q=80",
     alt: "Tabby cat looking into the camera",
     caption: "Milo is a curious cat who follows the sunbeams."
-  },
-  {
-    src: "https://images.unsplash.com/photo-1552052781-5f2aebe10542?auto=format&fit=crop&w=1200&q=80",
-    alt: "Playful beagle running outside",
-    caption: "Cooper never says no to a game of fetch."
   },
   {
     src: "https://images.unsplash.com/photo-1517423440428-a5a00ad493e8?auto=format&fit=crop&w=1200&q=80",
@@ -41,7 +36,7 @@ const PetGallery = () => {
         <h2 id="pet-gallery-title">Say hello to our cutest adoptees</h2>
         <p className="pet-gallery-copy">
           Browse a few of the friendly faces waiting for a forever home. New
-          arrivals show up every week—tap a card to learn more about them on the
+          arrivals show up every weekï¿½tap a card to learn more about them on the
           Pets page.
         </p>
       </div>

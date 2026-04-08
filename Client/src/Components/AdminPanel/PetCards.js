@@ -11,6 +11,19 @@ const PetCards = (props) => {
   const [isApproving, setIsApproving] = useState(false);
   const { user } = useAuthContext();
 
+  const buildImageSrc = () => {
+    if (props.pet?.filename) {
+      return `${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`;
+    }
+    if (props.pet?.imageUrl) {
+      // imageUrl might be absolute (http) or relative (/images/abc.jpg)
+      if (props.pet.imageUrl.startsWith('http')) return props.pet.imageUrl;
+      const prefix = props.pet.imageUrl.startsWith('/') ? '' : '/';
+      return `${process.env.REACT_APP_API_URL}${prefix}${props.pet.imageUrl}`;
+    }
+    return 'https://via.placeholder.com/320x200?text=Pet+Image';
+  };
+
   const truncateText = (text, maxLength) => {
     if (text.length <= maxLength) {
       return text;
@@ -24,6 +37,8 @@ const PetCards = (props) => {
     const date = new Date(updatedAt);
     return formatDistanceToNow(date, { addSuffix: true });
   };
+
+  const safeJustification = props.pet?.justification || 'No description provided.';
 
   const handleApprove = async () => {
     setIsApproving(true);
@@ -96,20 +111,20 @@ const PetCards = (props) => {
     <div className='req-containter'>
       <div className='pet-view-card'>
         <div className='pet-card-pic'>
-          <img src={`${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`} alt={props.pet.name} />
+          <img src={buildImageSrc()} alt={props.pet.name} />
         </div>
         <div className='pet-card-details'>
           <h2>{props.pet.name}</h2>
           <p><b>Type:</b> {props.pet.type}</p>
-          <p><b>Age:</b> {props.pet.age}</p>
+          <p><b>Age:</b> {props.pet.age || 'N/A'}</p>
           <p><b>Location:</b> {props.pet.area}</p>
           <p><b>Owner Email:</b> {props.pet.email}</p>
           <p><b>Owner Phone:</b> {props.pet.phone}</p>
           <p>
             <b>Justification:</b>
             <span>
-              {truncateText(props.pet.justification, maxLength)}
-              {props.pet.justification.length > maxLength && (
+              {truncateText(safeJustification, maxLength)}
+              {safeJustification.length > maxLength && (
                 <span onClick={() => setShowJustificationPopup(!showJustificationPopup)} className='read-more-btn'>
                   Read More
                 </span>
@@ -129,7 +144,7 @@ const PetCards = (props) => {
           <div className='popup'>
             <div className='popup-content'>
               <h4>Justification:</h4>
-              <p>{props.pet.justification}</p>
+              <p>{safeJustification}</p>
             </div>
             <button onClick={() => setShowJustificationPopup(!showJustificationPopup)} className='close-btn'>
               Close <i className="fa fa-times"></i>

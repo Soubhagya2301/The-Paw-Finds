@@ -7,8 +7,8 @@ const Contact = () => {
       <div className="contactUs-left-para">
         <h3>Let's get in touch</h3>
         <i class="fa fa-envelope"></i>
-        <a class="mail-links" href="mailto:soubhagyamohapatra102@gmail.com">
-          Mail: soubhagyamohapatra102@gmail.com
+        <a class="mail-links" href="mailto:pawfinds.support@gmail.com">
+          Mail: pawfinds.support@gmail.com
         </a>
 
         <i class="fa fa-linkedin"></i>

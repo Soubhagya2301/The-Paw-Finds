@@ -17,8 +17,8 @@ function AdminNavBar() {
 
   const handleLogout = async (e) => {
     e.preventDefault();
-    window.location.reload()
-    await logout()
+    await logout();
+    window.location.href = '/auth';
   }
 
   return (

@@ -3,7 +3,7 @@ import { useAuthContext } from "../../hooks/UseAuthContext";
 
 function AdoptForm(props) {
   const { user } = useAuthContext()
-  const [email, setEmail] = useState(user.email);
+  const [email, setEmail] = useState("");
   const [phoneNo, setPhoneNo] = useState("");
   const [livingSituation, setLivingSituation] = useState("");
   const [previousExperience, setPreviousExperience] = useState("");
@@ -74,13 +74,27 @@ function AdoptForm(props) {
     setFamilyComposition("");
   };
 
+  const buildImageSrc = () => {
+    if (props.pet?.filename) {
+      return `${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`;
+    }
+    if (props.pet?.imageUrl) {
+      return props.pet.imageUrl.startsWith('http')
+        ? props.pet.imageUrl
+        : `${process.env.REACT_APP_API_URL}${props.pet.imageUrl.startsWith('/') ? '' : '/'}${props.pet.imageUrl}`;
+    }
+    return 'https://via.placeholder.com/300x200?text=Pet+photo';
+  };
+
+  const displayLocation = props.pet?.area || props.pet?.location || 'Not specified';
+
   return (
     <div className="custom-adopt-form-container">
       <h2 className="custom-form-heading">Pet Adoption Application</h2>
       <div className="form-pet-container">
         <div className="pet-details">
           <div className="pet-pic">
-            <img src={`${process.env.REACT_APP_API_URL}/images/${props.pet.filename}`} alt={props.pet.name} />
+            <img src={buildImageSrc()} alt={props.pet.name} />
           </div>
           <div className="pet-info">
             <h2>{props.pet.name}</h2>
@@ -91,7 +105,7 @@ function AdoptForm(props) {
               <b>Age:</b> {props.pet.age}
             </p>
             <p>
-              <b>Location:</b> {props.pet.location}
+              <b>Location:</b> {displayLocation}
             </p>
           </div>
         </div>
@@ -109,6 +123,8 @@ function AdoptForm(props) {
               <input
                 type="text"
                 value={email}
+                placeholder="Enter your email"
+                onChange={(e) => setEmail(e.target.value)}
                 className="custom-input"
               />
             </div>
