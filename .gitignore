@@ -1,5 +1,4 @@
 # top-level ignore
-.codex/
 *.env
 *.env.local
 
